@@ -1,0 +1,162 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""Convert the fabric-defect dataset (VOC xml + bmp) to COCO format for MMDetection DINO.
+
+Inputs (under --root):
+  Annotations/*.xml   PASCAL VOC with <object><name> + <bndbox>
+  images/*.bmp       original 2048x2048 images
+  labels/*.txt       YOLO txt (used only for cross-check, not for boxes)
+
+Outputs (under --out):
+  <out>/annotations/instances_train.json
+  <out>/annotations/instances_val.json
+  <out>/train/*.jpg   (bmp converted to jpg by default)
+  <out>/val/*.jpg
+
+Category ids are 1..17 (COCO convention), matching classes.txt order.
+MMDetection maps category_id -> 0-based label automatically.
+"""
+import argparse
+import json
+import os
+import random
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from PIL import Image
+
+
+def load_classes(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
+
+
+def voc_boxes(xml_path, class_to_id):
+    """Return list of (category_id(1-based), x, y, w, h, area, iscrowd)."""
+    tree = ET.parse(xml_path)
+    root = tree.getroot()
+    objs = []
+    for o in root.findall(".//object"):
+        name = o.findtext("name")
+        if name not in class_to_id:
+            raise ValueError(f"unknown class name '{name}' in {xml_path}")
+        cid = class_to_id[name]  # 0-based
+        bnd = o.find("bndbox")
+        xmin = float(bnd.findtext("xmin"))
+        ymin = float(bnd.findtext("ymin"))
+        xmax = float(bnd.findtext("xmax"))
+        ymax = float(bnd.findtext("ymax"))
+        w = xmax - xmin
+        h = ymax - ymin
+        if w <= 0 or h <= 0:
+            continue
+        area = w * h
+        objs.append((cid + 1, xmin, ymin, w, h, area, 0))
+    return objs
+
+
+def build_subset(bases, root, out_img_dir, classes, to_jpg, ann_id_start=1):
+    class_to_id = {c: i for i, c in enumerate(classes)}
+    images = []
+    annotations = []
+    ann_id = ann_id_start
+    for base in bases:
+        xml_path = os.path.join(root, "Annotations", base + ".xml")
+        img_src = os.path.join(root, "images", base + ".bmp")
+        if not os.path.exists(xml_path) or not os.path.exists(img_src):
+            print(f"[warn] skip {base}: missing xml or bmp")
+            continue
+        with Image.open(img_src) as im:
+            width, height = im.size
+            if to_jpg:
+                out_name = base + ".jpg"
+                out_path = os.path.join(out_img_dir, out_name)
+                if im.mode != "RGB":
+                    im = im.convert("RGB")
+                im.save(out_path, "JPEG", quality=95)
+            else:
+                out_name = base + ".bmp"
+                out_path = os.path.join(out_img_dir, out_name)
+                im.save(out_path)
+        boxes = voc_boxes(xml_path, class_to_id)
+        img_id = int(ann_id_start + len(images))  # unique image id
+        images.append({
+            "id": img_id,
+            "file_name": out_name,
+            "width": width,
+            "height": height,
+        })
+        for (cid, x, y, w, h, area, iscrowd) in boxes:
+            annotations.append({
+                "id": ann_id,
+                "image_id": img_id,
+                "category_id": cid,
+                "bbox": [round(x, 2), round(y, 2), round(w, 2), round(h, 2)],
+                "area": round(area, 2),
+                "iscrowd": iscrowd,
+            })
+            ann_id += 1
+    return images, annotations, ann_id
+
+
+def main():
+    here = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", default=r"D:\dino\数据集")
+    parser.add_argument("--out", default=str(here.parent / "data" / "fabric_coco"))
+    parser.add_argument("--classes", default=str(here.parent / "classes.txt"))
+    parser.add_argument("--split", type=float, default=0.85, help="train ratio")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--to-jpg", action="store_true", default=True)
+    parser.add_argument("--keep-bmp", action="store_true",
+                        help="do not convert to jpg (keep .bmp)")
+    args = parser.parse_args()
+    to_jpg = args.to_jpg and not args.keep_bmp
+
+    classes = load_classes(args.classes)
+    assert len(classes) == 17, f"expected 17 classes, got {len(classes)}"
+    print(f"loaded {len(classes)} classes from {args.classes}")
+
+    # gather all bases
+    ann_dir = os.path.join(args.root, "Annotations")
+    bases = sorted(f[:-4] for f in os.listdir(ann_dir) if f.endswith(".xml"))
+    random.seed(args.seed)
+    random.shuffle(bases)
+    n_train = int(len(bases) * args.split)
+    train_bases = bases[:n_train]
+    val_bases = bases[n_train:]
+    print(f"total {len(bases)} images -> train {len(train_bases)}, val {len(val_bases)}")
+
+    out = Path(args.out)
+    (out / "annotations").mkdir(parents=True, exist_ok=True)
+    (out / "train").mkdir(parents=True, exist_ok=True)
+    (out / "val").mkdir(parents=True, exist_ok=True)
+
+    categories = [{"id": i + 1, "name": classes[i], "supercategory": "defect"}
+                 for i in range(len(classes))]
+
+    t_imgs, t_anns, next_id = build_subset(
+        train_bases, args.root, str(out / "train"), classes, to_jpg, ann_id_start=1)
+    v_imgs, v_anns, _ = build_subset(
+        val_bases, args.root, str(out / "val"), classes, to_jpg, ann_id_start=next_id)
+
+    train_json = {
+        "images": t_imgs, "annotations": t_anns, "categories": categories,
+        "info": {"description": "Fabric defect detection (COCO)", "split": "train"},
+    }
+    val_json = {
+        "images": v_imgs, "annotations": v_anns, "categories": categories,
+        "info": {"description": "Fabric defect detection (COCO)", "split": "val"},
+    }
+    with open(out / "annotations" / "instances_train.json", "w", encoding="utf-8") as f:
+        json.dump(train_json, f, ensure_ascii=False, indent=2)
+    with open(out / "annotations" / "instances_val.json", "w", encoding="utf-8") as f:
+        json.dump(val_json, f, ensure_ascii=False, indent=2)
+
+    print(f"train: {len(t_imgs)} images, {len(t_anns)} boxes")
+    print(f"val:   {len(v_imgs)} images, {len(v_anns)} boxes")
+    print(f"COCO dataset written to {out}")
+
+
+if __name__ == "__main__":
+    main()

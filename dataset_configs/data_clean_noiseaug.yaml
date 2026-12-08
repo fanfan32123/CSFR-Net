@@ -1,0 +1,22 @@
+path: ../data_clean_noiseaug
+train: images/train
+val: images/val
+nc: 17
+names:
+  0: defect_00
+  1: defect_01
+  2: defect_02
+  3: defect_03
+  4: defect_04
+  5: defect_05
+  6: defect_06
+  7: defect_07
+  8: defect_08
+  9: defect_09
+  10: defect_10
+  11: defect_11
+  12: defect_12
+  13: defect_13
+  14: defect_14
+  15: defect_15
+  16: defect_16

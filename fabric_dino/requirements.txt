@@ -1,0 +1,29 @@
+# 本文件在企业测试完整包内已同步为「DINO 服务器实测环境」版本。
+# 权威声明见 ../requirements_dino.txt；旧版（Windows 笔记本 / torch 2.13 / numpy 2.4）已废弃。
+# 保留此文件仅为兼容在 fabric_dino/ 下直接执行 pip install -r requirements.txt 的旧命令。
+# ============================================================
+# 织物缺陷检测 · 离线精度侧（DINO-R50）依赖
+# 环境：Linux / Python 3.10 / CUDA 12.8
+# 版本取自实际跑出全部报告指标的服务器环境（dino-5090）的 pip list
+# 安装方式见 README 第 1 节
+#   - torch 需带 CUDA index-url
+#   - mmcv / mmdet 建议用 openmim 安装以自动匹配预编译 wheel
+# ============================================================
+
+# ---- 深度学习框架 ----
+torch==2.7.1
+torchvision==0.22.1
+
+# ---- OpenMMLab 三件套（必须精确锁定：DINO 模型结构定义来自 mmdet 包）----
+mmengine==0.10.7
+mmcv==2.2.0
+mmdet==3.3.0
+
+# ---- 数据处理 ----
+numpy==2.2.6
+opencv-python==5.0.0.93
+pillow==12.3.0
+pycocotools==2.0.11
+
+# ---- 工具 ----
+tqdm==4.65.2

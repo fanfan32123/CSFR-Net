@@ -1,0 +1,24 @@
+# Model checkpoints & large binary artifacts (exceed GitHub 100 MB limit)
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.engine
+*.bin
+*.pkl
+*.npy
+*.npz
+fabric_dino/work_dirs/
+fabric_dino/runs_clean/
+fabric_dino/checkpoints/
+fabric_dino/data/
+
+# Python / IDE / OS
+__pycache__/
+*.py[cod]
+*$py.class
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

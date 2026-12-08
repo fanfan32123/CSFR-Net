@@ -1,0 +1,8 @@
+fb5bb3ea5fb8a615a7df2f7fa38a7ef1  ./runs_clean/baseline/weights/best.pt
+c3d7763bbe2f9ce11dd3d57ee84eb216  ./work_dirs/dino_fabric_v20_official/best_coco_bbox_mAP_50_epoch_21.pth
+c9e199baedca9a28a4ae0107a62f396e  ./work_dirs/dino_fabric_v23_highres/best_coco_bbox_mAP_50_epoch_12.pth
+22d7d0db0d266b3a47dda7209becac33  ./work_dirs/dino_fabric_v24_multiscale/best_coco_bbox_mAP_50_epoch_12.pth
+6744a8a9a1e6419103d18357c2a07ddc  ./work_dirs/dino_fabric_v25_coco1280/best_coco_bbox_mAP_50_epoch_23.pth
+ca4fb4458e5975b51812a8035feceaa7  ./work_dirs/dino_fabric_v26_2048/best_coco_bbox_mAP_50_epoch_9.pth
+29f798591e997bcf4ab8e49c447e1d5a  ./work_dirs/dino_fabric_v27_allin/best_coco_bbox_mAP_50_epoch_16.pth
+2f8ec333718bdc87cb825a6a45613247  ./work_dirs/refine/refine_big.pth
